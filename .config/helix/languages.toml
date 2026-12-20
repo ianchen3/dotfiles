@@ -1,3 +1,14 @@
+use-grammars = { only = [ "python", "c", "cpp", "latex", "rmarkdown", "markdown","r","ocaml", "go", "cool", "bison", "flex", "rust", "verus", "ocamllex", "menhir" ] }
+
+[language-server.gopls]
+command = "gopls"
+args = ["-logfile=/tmp/gopls.log",  "serve"]
+[language-server.gopls.config]
+"ui.diagnostic.staticcheck" = true
+
+[language-server.marksman]
+command = "marksman"
+
 [language-server.ruff]
 command = "uv"
 args = ["run", "ruff", "server"]
@@ -7,8 +18,15 @@ command = "pyright-langserver"
 args = ["--stdio"]
 config.reportMissingTypeStubs = false
 
+[language-server.pyright.config.python]
+venvPath = "."
+venv = ".venv"
+
 [language-server.texlab]
 command = "texlab"
+
+[language-server.ltex-ls]
+command = "ltex-ls"
 
 [language-server.scls]
 command = "simple-completion-language-server"
@@ -23,30 +41,157 @@ feature_unicode_input = false        # enable "unicode input"
 feature_paths = false                # enable path completion
 feature_citations = false            # enable citation completion (only on `citation` feature enabled)
 
+[language-server.clangd]
+command = "clangd"
+
+[language-server.efm]
+command = "/home/yasmercy/go/bin/efm-langserver"
+
+[language-server.r]
+command = "R"
+args = ["--no-echo", "-e", "languageserver::run()"]
+
+[language-server.air]
+command = "air"
+args = ["language-server"]
+
 [[language]]
 name = "python"
+indent = { tab-width = 4, unit = "    " }
 auto-format = true
 language-servers = [
   { name = "ruff", only-features = ["diagnostics", "format"] },
-  { name = "pyright", except-features = ["diagnostics", "format"] },
+  { name = "pyright", except-features = ["format"] },
 ]
-formatter = { command = "uv", args = ["run", "ruff", "format", "--stdin-filename", "{file}"] }
+formatter = { command = "yapf" }
 
-# [[language]]
-# name = "mips"
-# auto-format = true
-# file-types = ["s"]
-# scope = "source.mips"
+[[language]]
+name = "cpp"
+auto-format = true
+language-servers = [
+  { name = "clangd" }
+]
+formatter = { command = "clang-format" }
+indent = { tab-width = 4, unit = "    " }
 
-# [[grammar]]
-# name = "mips"
-# source = { git = "https://github.com/omeyenburg/tree-sitter-mips", rev = "main" }
+[[language]]
+name = "c"
+auto-format = true
+language-servers = [
+  { name = "clangd" }
+]
+formatter = { command = "clang-format" }
+indent = { tab-width = 8, unit = "        " }
 
 [[language]]
 name = "latex"
 auto-format = true
 language-servers = [
   { name = "texlab" },
-  { name = "scls" }
+  { name = "scls" },
+  { name = "ltex-ls" }
 ]
 formatter = { command = "latexindent"  }
+
+[[language]]
+name = "bibtex"
+auto-format = false
+
+[[language]]
+name = "r"
+indent = { tab-width = 2, unit = "  " }
+language-servers = [{ name = "r", except-features = ["format"] }, "air", "scls"]
+auto-format = true
+
+[[language]]
+name = "rmarkdown"
+indent = { tab-width = 2, unit = "  " }
+language-servers = ["r", "marksman", "scls"]
+# language-servers = ["scls"]
+auto-format = true
+
+[[language]]
+name = "quarto"
+indent = { tab-width = 2, unit = "  " }
+language-servers = ["r", { name = "texlab", only-features = ["completion"] }, "scls"]
+formatter = { command = "/home/yasmercy/.dotfiles/.config/helix/scripts/qmd-format" }
+auto-format = true
+
+[[grammar]]
+name = "markdown"
+source = { git = "https://github.com/IanChenUIUC/tree-sitter-markdown", rev = "4d4fc6a65d6e62e0f5b2a8ec8eecf4761f9cda99", subpath = "tree-sitter-markdown" }
+
+[[language]]
+name = "ocaml"
+formatter = { command = "ocamlformat", args = [
+  "-",
+  "--impl",
+] }
+auto-format = true
+
+[[language]]
+name = "go"
+auto-format = true
+formatter = { command = "goimports" }
+
+[[language]]
+name = "cool"
+scope = "source.cool"
+injection-regex = "cool"
+file-types = ["cl"]
+comment-token = "--"
+block-comment-tokens = { start = "(*", end = "*)" }
+indent = { tab-width = 4, unit = "    " }
+language-servers = ["efm"]
+auto-format = true
+formatter = { command = "topiary", args = ["format", "-C", "/home/yasmercy/src/School/fa26/cs426/cool-grammar/topiary/languages.ncl", "-q", "/home/yasmercy/src/School/fa26/cs426/cool-grammar/queries/formatting.scm", "--language", "cool"] }
+
+[[grammar]]
+name = "cool"
+source = { git = "https://github.com/IanChenUIUC/cool-grammar.git", rev = "8d3ef99a6d08a6a011320ac10885f68866aa8e62" }
+
+
+[[language]]
+name = "bison"
+scope = "source.bison"
+file-types = ["y"]
+comment-tokens = ["//"]
+block-comment-tokens = { start = "/*", end = "*/" }
+indent = { tab-width = 4, unit = "\t" }
+
+[[grammar]]
+name = "bison"
+source = { git = "https://github.com/lemonadern/tree-sitter-bison", rev = "4a88ed93f9d71545634e3de42ce843a95119682a" }
+
+[[language]]
+name = "flex"
+scope = "source.flex"
+file-types = ["flex"]
+comment-tokens = ["//"]
+block-comment-tokens = { start = "/*", end = "*/" }
+indent = { tab-width = 4, unit = "\t" }
+
+[[grammar]]
+name = "flex"
+source = { git = "https://github.com/m4rch3n1ng/tree-sitter-flex", rev = "ba7ed75dd3ef98c9046e76526f0ed3a18f3dcb63" }
+
+[[grammar]]
+name = "verus"
+source = { git = "https://github.com/secure-foundations/tree-sitter-verus", rev = "0c939ef2ec0a188c3cf24518474fb8082db02ec4" }
+
+
+[[language]]
+name = "ocamllex"
+scope = "source.ocamllex"
+injection-regex = "ocamllex"
+file-types = ["mll"]
+block-comment-tokens = { start = "(*", end = "*)" }
+indent = { tab-width = 2, unit = "  " }
+
+[[grammar]]
+name = "ocamllex"
+source = { git = "https://github.com/314eter/tree-sitter-ocamllex", rev = "64d543e98b4092e2efe5d0c93d78ff4db9cbff39" }
+
+[[grammar]]
+name = "menhir"
+source = { git = "https://github.com/Kerl13/tree-sitter-menhir", rev = "be8866a6bcc2b563ab0de895af69daeffa88fe70" }

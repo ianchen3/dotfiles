@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Formatter for Quarto documents, reading stdin and writing stdout.
+
+R chunks are formatted with formatR, which packs arguments onto a line up to
+R_WIDTH columns, and display math blocks ($$ on its own line, or after a list
+marker; the closing $$ may carry a `{#eq-...}` label) with latexindent;
+everything else is copied through unchanged. A chunk's leading `#|` option
+lines are kept as written. A block whose formatter fails is left as it was.
+"""
+
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+LIST = r"(?:(?:\d+|[A-Za-z])\.|[-*+])[ \t]+"
+R_OPEN = re.compile(r"^(\s*(?:" + LIST + r")?)(`{3,})\s*\{r[\s,}]")
+FENCE = re.compile(r"^(\s*(?:" + LIST + r")?)(`{3,})")
+MATH_OPEN = re.compile(r"^(\s*(?:" + LIST + r")?)\$\$\s*$")
+MATH_CLOSE = re.compile(r"^(\s*)\$\$\s*(\{#[^}]*\})?\s*$")
+MARKER = "% qmd-format block"
+R_WIDTH = 97
+FORMATR = (
+    "for (f in commandArgs(TRUE)) try(formatR::tidy_file(f, width.cutoff = I({}), "
+    "indent = 2, args.newline = FALSE, wrap = FALSE), silent = TRUE)"
+).format(R_WIDTH)
+
+
+def indent_of(line):
+    return len(line) - len(line.lstrip(" "))
+
+
+def dedent(lines):
+    base = min((indent_of(l) for l in lines if l.strip()), default=0)
+    return base, [l[base:] if l.strip() else "" for l in lines]
+
+
+def reindent(base, lines):
+    return [" " * base + l if l.strip() else "" for l in lines]
+
+
+def find_blocks(lines):
+    r_blocks, math_blocks = [], []
+    i = 0
+    if lines and lines[0].strip() == "---":
+        i = next((j for j in range(1, len(lines)) if lines[j].strip() == "---"), len(lines)) + 1
+    while i < len(lines):
+        fence = FENCE.match(lines[i])
+        if fence:
+            ticks = fence.group(2)
+            j = next(
+                (k for k in range(i + 1, len(lines)) if lines[k].strip() == ticks),
+                None,
+            )
+            if j is None:
+                break
+            if R_OPEN.match(lines[i]):
+                r_blocks.append((i + 1, j, len(fence.group(1))))
+            i = j + 1
+        elif MATH_OPEN.match(lines[i]):
+            j = next(
+                (k for k in range(i + 1, len(lines)) if MATH_CLOSE.match(lines[k])),
+                None,
+            )
+            if j is None:
+                break
+            close = MATH_CLOSE.match(lines[j])
+            math_blocks.append(
+                (i, j + 1, MATH_OPEN.match(lines[i]).group(1), close.group(1), close.group(2))
+            )
+            i = j + 1
+        else:
+            i += 1
+    return r_blocks, math_blocks
+
+
+def format_r(bodies, tmp):
+    paths = []
+    for k, body in enumerate(bodies):
+        path = os.path.join(tmp, f"chunk{k}.R")
+        with open(path, "w") as f:
+            f.write("\n".join(body) + "\n")
+        paths.append(path)
+    subprocess.run(["Rscript", "-e", FORMATR, *paths], check=True, capture_output=True)
+    out = []
+    for path in paths:
+        with open(path) as f:
+            out.append(f.read().rstrip("\n").split("\n"))
+    return out
+
+
+def format_math(blocks, tmp):
+    text = f"\n{MARKER}\n".join("\n".join(b) for b in blocks) + "\n"
+    out = subprocess.run(
+        ["latexindent", "-g", os.devnull],
+        input=text,
+        capture_output=True,
+        text=True,
+        check=True,
+        cwd=tmp,
+    ).stdout
+    parts, current = [], []
+    for line in out.rstrip("\n").split("\n"):
+        if line.strip() == MARKER:
+            parts.append(current)
+            current = []
+        else:
+            current.append(line.rstrip())
+    parts.append(current)
+    if len(parts) != len(blocks) or not all(parts):
+        return None
+    return parts
+
+
+def main():
+    source = sys.stdin.read()
+    lines = source.split("\n")
+    r_blocks, math_blocks = find_blocks(lines)
+    replacements = {}
+
+    with tempfile.TemporaryDirectory() as tmp:
+        chunks = []
+        for start, end, column in r_blocks:
+            chunk = lines[start:end]
+            base = min([indent_of(l) for l in chunk if l.strip()] + [column])
+            body = [l[base:] if l.strip() else "" for l in chunk]
+            n = 0
+            while n < len(body) and body[n].startswith("#|"):
+                n += 1
+            if any(l.strip() for l in body[n:]):
+                chunks.append((start, end, base, body[:n], body[n:]))
+
+        if chunks:
+            try:
+                formatted = format_r([code for *_, code in chunks], tmp)
+            except (OSError, subprocess.CalledProcessError):
+                formatted = None
+            if formatted is not None:
+                for (start, end, base, options, _), code in zip(chunks, formatted):
+                    replacements[(start, end)] = reindent(base, options + code)
+
+        if math_blocks:
+            dedented = [
+                dedent([" " * len(prefix) + "$$"] + lines[s + 1 : e - 1] + [indent + "$$"])
+                for s, e, prefix, indent, _ in math_blocks
+            ]
+            try:
+                parts = format_math([body for _, body in dedented], tmp)
+            except (OSError, subprocess.CalledProcessError):
+                parts = None
+            if parts is not None:
+                for (s, e, prefix, _, label), (base, _), part in zip(math_blocks, dedented, parts):
+                    new = reindent(base, part)
+                    new[0] = prefix + new[0].lstrip()
+                    if label:
+                        new[-1] += " " + label
+                    replacements[(s, e)] = new
+
+    out, i = [], 0
+    for (start, end), new in sorted(replacements.items()):
+        out.extend(lines[i:start])
+        out.extend(new)
+        i = end
+    out.extend(lines[i:])
+    sys.stdout.write("\n".join(out))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception:
+        sys.exit(1)

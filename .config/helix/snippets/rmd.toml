@@ -1,0 +1,8 @@
+[[snippets]]
+prefix = "rblock"
+description = "Code Fence"
+body = """
+```{r}
+$0
+```
+"""

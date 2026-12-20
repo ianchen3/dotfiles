@@ -2,7 +2,11 @@
 export PATH=$HOME/bin:$HOME/.local/bin:/usr/local/bin:$PATH
 export PATH=$HOME/src/Tools/lua-language-server/bin:$PATH
 export PATH=$HOME/src/scripts:$PATH
+export PATH=$HOME/src/Tools/go/bin:$HOME/go/bin:$PATH
+export PATH=$HOME/src/Tools/sioyek/build:$PATH
+export PATH=$HOME/src/Tools/ltex-ls-16.0.0/bin:$PATH
 export PATH=/usr/local/texlive/2025/bin/x86_64-linux:$PATH
+export PATH=$HOME/src/Work/Chacko-Warnow/bin:$PATH
 
 export MANPATH=/usr/local/texlive/2025/texmf-dist/doc/man:$MANPATH
 export INFOPATH=/usr/local/texlive/2025/texmf-dist/doc/info:$INFOPATH
@@ -17,7 +21,7 @@ export HELIX_RUNTIME="$HOME/src/Tools/helix/runtime"
 # load a random theme each time Oh My Zsh is loaded, in which case,
 # to know which specific one was loaded, run: echo $RANDOM_THEME
 # See https://github.com/ohmyzsh/ohmyzsh/wiki/Themes
-ZSH_THEME="strug"
+ZSH_THEME="mod_strug"
 export EXA_COLORS="di=38;5;179"
 
 # Set list of themes to pick from when loading at random
@@ -170,3 +174,6 @@ alias luamake="/home/yasmercy/Tools/lua-language-server/3rd/luamake/luamake"
 # # Run once at shell startup in case we start inside a project
 # _auto_venv_chpwd
 eval "$(zoxide init zsh --cmd cd)" 
+eval "$(opam env)"
+
+ln -sf $(which python3.14) ~/.local/bin/python3

@@ -1,0 +1,17 @@
+[[snippets]]
+prefix = "begin"
+description = "Insert \\begin{} ... \\end{}"
+body = """
+\\begin{${1:environment}}
+    $0
+\\end{${1:environment}}
+"""
+
+[[snippets]]
+prefix = "cblock"
+description = "Code Fence"
+body = """
+```{$1}
+$0
+```
+"""

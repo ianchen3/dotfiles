@@ -4,6 +4,15 @@ theme = "catppuccin_frappe"
 line-number = "relative"
 mouse = false
 popup-border = "all"
+auto-pairs = false
+
+[editor.soft-wrap]
+# enable = true
+wrap-indicator = "\t"
+
+[editor.smart-tab]
+enable = true
+supersede-menu = false
 
 [editor.cursor-shape]
 insert = "block"
@@ -24,6 +33,17 @@ mode.select = "SELECT"
 diagnostics = ["warning", "error"]
 workspace-diagnostics = ["warning", "error"]
 
+[keys.normal]
+X = "extend_line_up"
+A-w = ":sh wc -w <<'HX_EOF'\n%{selection}\nHX_EOF"
+C-f = ":sh sioyek-forward %{buffer_name} %{cursor_line}"
+j = "move_line_down"
+k = "move_line_up"
+
+[keys.select]
+j = "extend_line_down"
+k = "extend_line_up"
+
 [keys.normal.g]
 a = "code_action"
 
@@ -33,7 +53,11 @@ a = "code_action"
 "n" = "@/\\d+<ret>"
 
 [keys.normal.space]
-"." = "file_picker_in_current_buffer_directory"
-"o" = "@:config-reload<ret>"
-"z" = "@:config-open<ret>"
-"r" = "@:reload<ret>"
+"o" = ":config-reload"
+"z" = ":config-open"
+"R" = ":reload"
+
+# repl support (TODO: a better way to find the right pane)
+# "ret" = ":pipe-to tmux send-keys -t 1 '%{selection}' Enter"
+"ret" = ":pipe-to tmux load-buffer -b hx-repl - && tmux paste-buffer -p -b hx-repl -t 1 && tmux send-keys -t 1 Enter"
+
